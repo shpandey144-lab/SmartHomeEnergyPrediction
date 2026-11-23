@@ -1,0 +1,30 @@
+[
+    {
+        "Model":"Linear Regression",
+        "MAE":0.476,
+        "MSE":0.3411,
+        "RMSE":0.584,
+        "R2 Score":0.7575
+    },
+    {
+        "Model":"Polynomial Regression (deg=2)",
+        "MAE":0.476,
+        "MSE":0.341,
+        "RMSE":0.5839,
+        "R2 Score":0.7576
+    },
+    {
+        "Model":"Decision Tree Regression",
+        "MAE":0.4802,
+        "MSE":0.3512,
+        "RMSE":0.5926,
+        "R2 Score":0.7503
+    },
+    {
+        "Model":"Random Forest Regression",
+        "MAE":0.4767,
+        "MSE":0.3427,
+        "RMSE":0.5854,
+        "R2 Score":0.7564
+    }
+]
