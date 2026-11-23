@@ -73,6 +73,11 @@ def api_root(request):
     )
 
 
+def healthz(request):
+    """Liveness probe used by the hosting platform's health check."""
+    return JsonResponse({"status": "ok"})
+
+
 @csrf_exempt
 def predict_energy(request):
     """Predict household energy consumption (kWh) for the given conditions."""

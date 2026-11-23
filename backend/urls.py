@@ -22,6 +22,7 @@ from api import views as api_views
 
 urlpatterns = [
     path("", api_views.api_root, name="api_root"),
+    path("healthz/", api_views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
     path("api/", include("api.urls")),
 ]
