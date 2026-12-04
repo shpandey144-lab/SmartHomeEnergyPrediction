@@ -296,7 +296,7 @@ export function MetricsSection({ metrics, status, error, onRetry, bestModel }) {
       <SectionHeading
         eyebrow="Model comparison"
         title="Which model performs best?"
-        description="Four regression models were trained on the same 30-feature HomeC dataset. Compare their accuracy before trusting a prediction."
+        description="Four regression models were evaluated on the same chronological HomeC holdout. Scores reflect future-period performance."
         icon={Trophy}
         action={
           bestModel ? (

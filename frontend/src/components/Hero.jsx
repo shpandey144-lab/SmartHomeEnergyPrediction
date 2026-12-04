@@ -85,9 +85,9 @@ export function Hero({ bestModel, bestR2, status }) {
           </h1>
 
           <p className="mt-4 max-w-xl text-pretty text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
-            Estimate the total household load from 16 monitored circuits,
-            weather readings and time signals — then compare the four trained
-            models behind the prediction.
+            Estimate household load from the 13 metered appliance circuits,
+            weather, time and recent-use readings — then compare all four
+            trained models.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -112,7 +112,7 @@ export function Hero({ bestModel, bestR2, status }) {
           </div>
 
           <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            {['30 input features', '4 trained models', 'Instant inference'].map(
+            {['27 model predictors', '4 trained models', 'Instant inference'].map(
               (item) => (
                 <li key={item} className="inline-flex items-center gap-1.5">
                   <CheckCircle2

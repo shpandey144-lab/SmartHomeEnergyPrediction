@@ -162,7 +162,7 @@ export function PredictionResult({ prediction, loading, className = '' }) {
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   <Sparkles className="size-3 text-emerald-500" aria-hidden="true" />
-                  Random Forest
+                  {String(prediction.model ?? 'Random Forest Regression').replace(/ Regression$/i, '')}
                 </p>
                 <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
                   {formatRelativeTime(prediction.created_at)}

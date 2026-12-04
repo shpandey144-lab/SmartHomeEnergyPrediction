@@ -63,7 +63,10 @@ desktop.ini
 *.ipynb
 
 # ---------------------------------------------------------------------------
-# Large local datasets (never committed — regenerate metadata with
-# `python scripts/build_feature_meta.py`)
+# Large local datasets and training-only outputs
+# Regenerate deploy metadata with `python scripts/build_deploy_metadata.py`.
+# The deploy bundle is intentionally tracked; the full analysis bundle/plots are not.
 # ---------------------------------------------------------------------------
 HomeC.csv
+artifacts_project2/
+energy_model_bundle.joblib

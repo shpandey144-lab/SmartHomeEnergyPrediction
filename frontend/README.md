@@ -38,10 +38,10 @@ Vite only exposes variables prefixed with `VITE_`.
 
 ## Features
 
-- **Prediction studio** — smart sliders for time, weather and the 16 monitored
-  circuit loads, with quick presets (weekday morning, weekend midday, evening
-  peak, overnight). Sends all 30 features to `POST /api/predict/` and shows the
-  estimated total household load in kW.
+- **Prediction studio** — smart sliders for time, weather, the 13 appliance
+  meters used by the model, and optional recent-load lag values. Quick presets
+  use real representative training rows. The model uses 27 inputs when lag
+  forecasting is enabled.
 - **Model comparison** — R² bar chart, MAE/RMSE comparison chart and a sortable
   metrics table built from `GET /api/metrics/`.
 - **Session history** — recent predictions persisted in `localStorage`.
@@ -52,8 +52,10 @@ Vite only exposes variables prefixed with `VITE_`.
 
 ## API contract
 
-`POST /api/predict/` accepts the 30 numeric features produced by the HomeC
-dataset (missing keys fall back to their training defaults):
+`POST /api/predict/` accepts appliance/weather inputs plus `hour` and either
+`day` (1–7, beginning Friday) or `day_of_week` (0–6, Monday=0). Recent-load
+features are optional and fall back to the calibrated default preset. Time
+cyclic features are derived server-side in the exact training order.
 
 ```http
 POST /api/predict/
@@ -62,15 +64,16 @@ Content-Type: application/json
 {
   "hour": 19,
   "day": 4,
-  "day_of_week": 0,
-  "month": 1,
   "temperature": 50.5,
   "humidity": 0.68,
   "windSpeed": 6,
   "pressure": 1017,
   "Furnace 2 [kW]": 0.15,
   "Well [kW]": 0.0,
-  "Kitchen 14 [kW]": 0.0
+  "Kitchen 14 [kW]": 0.0,
+  "use_lag_1": 0.51,
+  "use_lag_5": 0.53,
+  "use_roll_mean_15": 0.47
 }
 ```
 
@@ -78,8 +81,9 @@ Content-Type: application/json
 {
   "predicted_kw": 0.8421,
   "predicted_kwh": 0.8421,
-  "target": "House overall [kW]",
-  "model": "Random Forest"
+  "target": "Household consumption [kW]",
+  "model": "Random Forest Regression",
+  "inputs": { "hour": 19, "day": 4, "day_of_week": 0 }
 }
 ```
 
@@ -92,11 +96,13 @@ GET /api/metrics/
 {
   "metrics": [
     {
-      "Model": "Random Forest",
-      "MAE": 0.0998,
-      "MSE": 0.0483,
-      "RMSE": 0.2198,
-      "R2 Score": 0.9565
+      "Model": "Random Forest Regression",
+      "Train R2": 0.9675,
+      "Test R2": 0.898,
+      "MAE": 0.1043,
+      "MSE": 0.044,
+      "RMSE": 0.2098,
+      "R2 Score": 0.898
     }
   ]
 }

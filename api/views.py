@@ -1,89 +1,168 @@
+"""Prediction endpoints backed by the portable Project #2 model bundle."""
+
 import json
+import math
 from pathlib import Path
 
 import joblib
-import pandas as pd
+import numpy as np
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-
-MODEL_PATH = BASE_DIR / "random_forest_model.pkl"
-FEATURE_COLUMNS_PATH = BASE_DIR / "feature_columns.pkl"
+BUNDLE_PATH = BASE_DIR / "energy_model_bundle_deploy.joblib"
 FEATURE_META_PATH = BASE_DIR / "feature_meta.json"
-METRICS_PATH = BASE_DIR / "model_metrics.json"
+PRESETS_PATH = BASE_DIR / "presets.json"
+UI_META_PATH = BASE_DIR / "feature_ui_meta.json"
 
-# Load the ML artifacts once at module startup. The Random Forest was trained
-# on the HomeC dataset and expects 30 raw numeric columns in this exact order.
-model = joblib.load(MODEL_PATH)
-FEATURE_COLUMNS = [str(column) for column in joblib.load(FEATURE_COLUMNS_PATH)]
+for required_path in (BUNDLE_PATH, FEATURE_META_PATH, PRESETS_PATH, UI_META_PATH):
+    if not required_path.is_file():
+        raise RuntimeError(f"Required model artifact is missing: {required_path.name}")
 
-with open(FEATURE_META_PATH, "r", encoding="utf-8") as meta_file:
-    FEATURE_META = json.load(meta_file)
-with open(METRICS_PATH, "r", encoding="utf-8") as metrics_file:
-    metrics_data = json.load(metrics_file)
+# Load once in the preloaded Gunicorn process. The deploy bundle contains only
+# sklearn estimators and plain data, so it does not depend on __main__ pickles.
+BUNDLE = joblib.load(BUNDLE_PATH)
+with FEATURE_META_PATH.open("r", encoding="utf-8") as file:
+    FEATURE_SPECS = json.load(file)
+with PRESETS_PATH.open("r", encoding="utf-8") as file:
+    PRESETS = json.load(file)
+with UI_META_PATH.open("r", encoding="utf-8") as file:
+    FEATURE_META = json.load(file)
 
-FEATURE_SPECS = {
-    feature["key"]: feature
-    for group in FEATURE_META["groups"]
-    for feature in group["features"]
-}
-FEATURE_DEFAULTS = {
-    key: float(spec["default"]) for key, spec in FEATURE_SPECS.items()
-}
+BASE_MODEL = BUNDLE["base_model"]
+MODEL_NAME = BUNDLE["model_name"]
+FEATURE_COLUMNS = list(BUNDLE["feature_cols"])
+APPLIANCE_COLUMNS = list(BUNDLE["appliance_cols"])
+WEATHER_COLUMNS = list(BUNDLE["weather_cols"])
+LAG_COLUMNS = list(BUNDLE.get("lag_cols", [])) if BUNDLE["use_lags"] else []
+APP_INDICES = list(BUNDLE["app_indices"])
+DEFAULT_LAG_KW = float(BUNDLE.get("default_lag_kw", 0.0))
+DEFAULT_PRESET = PRESETS.get("default", {})
 
-_missing = [column for column in FEATURE_COLUMNS if column not in FEATURE_SPECS]
-if _missing:
+INPUT_COLUMNS = APPLIANCE_COLUMNS + WEATHER_COLUMNS + LAG_COLUMNS
+REQUIRED_MODEL_COLUMNS = set(INPUT_COLUMNS)
+if BUNDLE["use_lags"]:
+    REQUIRED_MODEL_COLUMNS.update(LAG_COLUMNS)
+missing_specs = sorted(REQUIRED_MODEL_COLUMNS.difference(FEATURE_SPECS))
+if missing_specs:
     raise RuntimeError(
-        f"feature_meta.json is missing model columns: {', '.join(_missing)}"
+        "feature_meta.json is missing input features: " + ", ".join(missing_specs)
     )
+if len(APP_INDICES) != len(APPLIANCE_COLUMNS):
+    raise RuntimeError("Bundle appliance indices do not match appliance columns.")
+if max(APP_INDICES, default=-1) >= len(FEATURE_COLUMNS):
+    raise RuntimeError("Bundle appliance indices exceed its feature column count.")
+if getattr(BASE_MODEL, "n_features_in_", len(FEATURE_COLUMNS)) != len(FEATURE_COLUMNS):
+    raise RuntimeError("Base estimator feature count does not match bundle feature order.")
 
-# Guard against silently feeding the model the wrong column order.
-_model_columns = [str(column) for column in getattr(model, "feature_names_in_", [])]
-if _model_columns and _model_columns != FEATURE_COLUMNS:
-    raise RuntimeError(
-        "feature_columns.pkl does not match the trained model's feature order."
+METRICS = []
+for row in BUNDLE["metrics"]:
+    METRICS.append(
+        {
+            "Model": row["Model"],
+            "Train R2": float(row["Train R2"]),
+            "Test R2": float(row["Test R2"]),
+            "R2 Score": float(row["Test R2"]),
+            "MAE": float(row["MAE (kW)"]),
+            "MSE": float(row["MSE"]),
+            "RMSE": float(row["RMSE (kW)"]),
+        }
     )
 
 
 def _as_float(value, key):
-    """Cast a JSON value to float, rejecting booleans and non-numeric strings."""
     if isinstance(value, bool):
         raise ValueError(f"Invalid numeric value for '{key}': {value!r}")
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         raise ValueError(f"Invalid numeric value for '{key}': {value!r}")
+    if not math.isfinite(number):
+        raise ValueError(f"'{key}' must be a finite number.")
+    return number
 
 
-def _build_feature_row(payload):
-    """Validate the request and return the 30-value row in training order."""
-    row = {}
-    for key in FEATURE_COLUMNS:
-        spec = FEATURE_SPECS[key]
-        raw = payload.get(key)
+def _bounded_value(payload, key, default):
+    raw = payload.get(key)
+    value = _as_float(default if raw is None or raw == "" else raw, key)
+    spec = FEATURE_SPECS[key]
+    low = float(spec["min"])
+    high = float(spec["max"])
+    if not low <= value <= high:
+        raise ValueError(f"'{key}' must be between {low:g} and {high:g} (got {value:g}).")
+    return value
 
-        if raw is None or raw == "":
-            value = FEATURE_DEFAULTS[key]
-        else:
-            value = _as_float(raw, key)
 
-        low = float(spec["absMin"])
-        high = float(spec["absMax"])
-        # Allow the exact bounds plus half a slider step of rounding slack.
-        slack = max(float(spec.get("step", 1)) * 0.5, 1e-9)
-        if not (low - slack <= value <= high + slack):
-            raise ValueError(
-                f"'{key}' must be between {low:g} and {high:g} (got {value:g})."
-            )
+def _time_inputs(payload):
+    default_dow = int(DEFAULT_PRESET.get("day_of_week", 4))
+    default_day = ((default_dow - 4) % 7) + 1
+    hour = _as_float(payload.get("hour", DEFAULT_PRESET.get("hour", 12)), "hour")
+    if not hour.is_integer() or not 0 <= hour <= 23:
+        raise ValueError("'hour' must be an integer between 0 and 23.")
 
-        row[key] = value
+    if payload.get("day") not in (None, ""):
+        day = _as_float(payload["day"], "day")
+        if not day.is_integer() or not 1 <= day <= 7:
+            raise ValueError("'day' must be an integer between 1 and 7.")
+        day = int(day)
+        day_of_week = (4 + day - 1) % 7
+    elif payload.get("day_of_week") not in (None, ""):
+        day_of_week = _as_float(payload["day_of_week"], "day_of_week")
+        if not day_of_week.is_integer() or not 0 <= day_of_week <= 6:
+            raise ValueError("'day_of_week' must be an integer between 0 and 6.")
+        day_of_week = int(day_of_week)
+        day = ((day_of_week - 4) % 7) + 1
+    else:
+        day = default_day
+        day_of_week = default_dow
 
-    return row
+    return int(hour), int(day), int(day_of_week)
+
+
+def _build_inputs(payload):
+    hour, day, day_of_week = _time_inputs(payload)
+    inputs = {"hour": hour, "day": day, "day_of_week": day_of_week}
+
+    for key in APPLIANCE_COLUMNS + WEATHER_COLUMNS:
+        default = DEFAULT_PRESET.get(key, FEATURE_SPECS[key]["median"])
+        inputs[key] = _bounded_value(payload, key, default)
+
+    for key in LAG_COLUMNS:
+        default = DEFAULT_PRESET.get(key, DEFAULT_LAG_KW)
+        inputs[key] = _bounded_value(payload, key, default)
+
+    return inputs
+
+
+def _model_row(inputs):
+    hour = inputs["hour"]
+    dow = inputs["day_of_week"]
+    derived = {
+        "hour_sin": math.sin(2 * math.pi * hour / 24.0),
+        "hour_cos": math.cos(2 * math.pi * hour / 24.0),
+        "dow_sin": math.sin(2 * math.pi * dow / 7.0),
+        "dow_cos": math.cos(2 * math.pi * dow / 7.0),
+        "is_weekend": float(dow >= 5),
+    }
+    values = {**inputs, **derived}
+    missing = [column for column in FEATURE_COLUMNS if column not in values]
+    if missing:
+        raise RuntimeError("No request mapping for model features: " + ", ".join(missing))
+    return np.asarray([[values[column] for column in FEATURE_COLUMNS]], dtype=np.float32)
+
+
+def _predict_kw(inputs):
+    row = _model_row(inputs)
+    metered_load = float(row[0, APP_INDICES].sum())
+    residual_load = float(BASE_MODEL.predict(row)[0])
+    return max(0.0, metered_load + residual_load)
+
+
+def _method_not_allowed(method):
+    return JsonResponse({"error": f"Method not allowed. Use {method}."}, status=405)
 
 
 def api_root(request):
-    """Simple index so the base URL is browsable instead of returning a 404."""
     return JsonResponse(
         {
             "project": "Smart Home Energy Consumption Prediction API",
@@ -101,56 +180,43 @@ def api_root(request):
 
 
 def healthz(request):
-    """Liveness probe used by the hosting platform's health check."""
     return JsonResponse({"status": "ok"})
 
 
 def get_features(request):
-    """Expose the feature metadata that drives the frontend form."""
     if request.method != "GET":
-        return JsonResponse({"error": "Method not allowed. Use GET."}, status=405)
-
+        return _method_not_allowed("GET")
     return JsonResponse(FEATURE_META)
 
 
 @csrf_exempt
 def predict_energy(request):
-    """Predict the household's total load (kW) for the given conditions."""
     if request.method != "POST":
-        return JsonResponse({"error": "Method not allowed. Use POST."}, status=405)
-
+        return _method_not_allowed("POST")
     try:
         try:
             payload = json.loads(request.body or b"{}")
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"Invalid JSON body: {exc}")
-
+            raise ValueError(f"Invalid JSON body: {exc}") from exc
         if not isinstance(payload, dict):
             raise ValueError("Request body must be a JSON object.")
 
-        row = _build_feature_row(payload)
-        input_df = pd.DataFrame([row], columns=FEATURE_COLUMNS)
-
-        prediction = float(model.predict(input_df)[0])
-        predicted_kw = round(max(0.0, prediction), 4)
-
+        inputs = _build_inputs(payload)
+        predicted_kw = round(_predict_kw(inputs), 4)
         return JsonResponse(
             {
                 "predicted_kw": predicted_kw,
-                # Kept for backwards compatibility with older clients.
                 "predicted_kwh": predicted_kw,
                 "target": FEATURE_META["target"]["name"],
-                "model": FEATURE_META["model"]["name"],
-                "inputs": row,
+                "model": MODEL_NAME,
+                "inputs": inputs,
             }
         )
-    except Exception as exc:  # noqa: BLE001 - surface the reason to the client
+    except (ValueError, KeyError, RuntimeError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
 
 
 def get_metrics(request):
-    """Return the stored comparison metrics for every trained model."""
     if request.method != "GET":
-        return JsonResponse({"error": "Method not allowed. Use GET."}, status=405)
-
-    return JsonResponse({"metrics": metrics_data})
+        return _method_not_allowed("GET")
+    return JsonResponse({"metrics": METRICS})

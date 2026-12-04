@@ -10,8 +10,10 @@ export const ALL_FEATURES = meta.groups.flatMap((group) => group.features)
 export const FEATURE_BY_KEY = Object.fromEntries(
   ALL_FEATURES.map((feature) => [feature.key, feature]),
 )
+export const LAG_FEATURES =
+  FEATURE_GROUPS.find((group) => group.id === 'lags')?.features ?? []
 
-// The training week starts on Friday 1 January 2016 (weekday index 4).
+// The time grid starts Friday, 1 January 2016 (Python weekday index 4).
 const FIRST_DAY_OF_WEEK = 4
 const WEEKDAY_NAMES = [
   'Friday',
@@ -43,26 +45,16 @@ export const DEFAULT_INPUTS = (() => {
     ALL_FEATURES.map((feature) => [feature.key, feature.default]),
   )
   values.day_of_week = dayOfWeekForDay(values.day)
-  values.month = 1
   return values
 })()
 
-// Form layout: the few high-signal controls stay visible, the rest live
-// behind a toggle so the form stays usable during a live demo.
 export const TIME_VISIBLE = ['hour', 'day']
+export const WEATHER_PRIMARY = ['temperature', 'humidity', 'windSpeed', 'pressure']
 
-export const WEATHER_PRIMARY = [
-  'temperature',
-  'humidity',
-  'windSpeed',
-  'pressure',
-]
-
-const WEATHER_ALL = FEATURE_GROUPS.find((group) => group.id === 'weather')
-  .features.map((feature) => feature.key)
-export const WEATHER_SECONDARY = WEATHER_ALL.filter(
-  (key) => !WEATHER_PRIMARY.includes(key),
-)
+const weatherGroup = FEATURE_GROUPS.find((group) => group.id === 'weather')
+export const WEATHER_SECONDARY = (weatherGroup?.features ?? [])
+  .map((feature) => feature.key)
+  .filter((key) => !WEATHER_PRIMARY.includes(key))
 
 export const APPLIANCE_PRIMARY = [
   'Furnace 2 [kW]',
@@ -73,11 +65,10 @@ export const APPLIANCE_PRIMARY = [
   'Living room [kW]',
 ]
 
-const APPLIANCE_ALL = FEATURE_GROUPS.find((group) => group.id === 'appliance')
-  .features.map((feature) => feature.key)
-export const APPLIANCE_SECONDARY = APPLIANCE_ALL.filter(
-  (key) => !APPLIANCE_PRIMARY.includes(key),
-)
+const applianceGroup = FEATURE_GROUPS.find((group) => group.id === 'appliance')
+export const APPLIANCE_SECONDARY = (applianceGroup?.features ?? [])
+  .map((feature) => feature.key)
+  .filter((key) => !APPLIANCE_PRIMARY.includes(key))
 
 export function formatFeatureValue(feature, value) {
   const decimals = feature?.decimals ?? 0

@@ -17,6 +17,7 @@ import {
   DAY_OPTIONS,
   DEFAULT_INPUTS,
   FEATURE_BY_KEY,
+  LAG_FEATURES,
   PRESETS,
   WEATHER_PRIMARY,
   WEATHER_SECONDARY,
@@ -120,6 +121,7 @@ export function PredictionForm({ onSubmit, loading, error }) {
   const [form, setForm] = useState(DEFAULT_INPUTS)
   const [showAllWeather, setShowAllWeather] = useState(false)
   const [showAllCircuits, setShowAllCircuits] = useState(false)
+  const [showRecentLoads, setShowRecentLoads] = useState(false)
 
   const update = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }))
@@ -141,7 +143,6 @@ export function PredictionForm({ onSubmit, loading, error }) {
         preset.values[feature.key] ?? feature.default,
       )
     }
-    values.month = 1
     values.day_of_week = dayOfWeekForDay(values.day)
     setForm(values)
   }
@@ -155,7 +156,6 @@ export function PredictionForm({ onSubmit, loading, error }) {
     for (const feature of ALL_FEATURES) {
       payload[feature.key] = Number(form[feature.key])
     }
-    payload.month = 1
     payload.day_of_week = dayOfWeekForDay(payload.day)
 
     onSubmit(payload)
@@ -178,8 +178,8 @@ export function PredictionForm({ onSubmit, loading, error }) {
             Household conditions
           </h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Tune the time, weather and circuit loads, then score the Random
-            Forest model.
+            Set household conditions and recent load readings for the
+            Random Forest forecast.
           </p>
         </div>
         <button
@@ -218,7 +218,7 @@ export function PredictionForm({ onSubmit, loading, error }) {
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <Section
           title="Time"
-          description="Trained on 1–7 January 2016, so the month is fixed to January."
+          description="Time is encoded cyclically; weekdays follow the HomeC calendar."
           icon={Clock}
         >
           <SliderField
@@ -273,7 +273,7 @@ export function PredictionForm({ onSubmit, loading, error }) {
               open={showAllWeather}
               onClick={() => setShowAllWeather((open) => !open)}
             >
-              {showAllWeather ? 'Less' : 'All 10'}
+              {showAllWeather ? 'Less' : `All ${WEATHER_PRIMARY.length + WEATHER_SECONDARY.length}`}
             </ToggleButton>
           }
         >
@@ -290,13 +290,36 @@ export function PredictionForm({ onSubmit, loading, error }) {
               open={showAllCircuits}
               onClick={() => setShowAllCircuits((open) => !open)}
             >
-              {showAllCircuits ? 'Top 6' : 'All 16'}
+              {showAllCircuits ? 'Top 6' : `All ${APPLIANCE_PRIMARY.length + APPLIANCE_SECONDARY.length}`}
             </ToggleButton>
           }
         >
           {APPLIANCE_PRIMARY.map(renderFeature)}
           {showAllCircuits && APPLIANCE_SECONDARY.map(renderFeature)}
         </Section>
+
+        {LAG_FEATURES.length > 0 && (
+          <Section
+            title="Recent household load"
+            description="Past readings are model inputs. Presets supply representative readings; replace them if you have actual recent values."
+            icon={Clock}
+            action={
+              <ToggleButton
+                open={showRecentLoads}
+                onClick={() => setShowRecentLoads((open) => !open)}
+              >
+                {showRecentLoads ? 'Hide' : 'Edit'}
+              </ToggleButton>
+            }
+          >
+            {showRecentLoads && LAG_FEATURES.map(renderFeature)}
+            {!showRecentLoads && (
+              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:col-span-2">
+                Uses the preset's 1-minute, 5-minute and prior 15-minute average readings.
+              </p>
+            )}
+          </Section>
+        )}
 
         {error && (
           <div
@@ -329,7 +352,7 @@ export function PredictionForm({ onSubmit, loading, error }) {
 
           <div className="mt-3 flex items-center justify-between gap-2">
             <p className="text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
-              Sends all 30 features to the Django model.
+              Sends model inputs plus recent-load context to Django.
             </p>
             <Badge variant="slate" className="shrink-0 font-mono">
               POST /predict/

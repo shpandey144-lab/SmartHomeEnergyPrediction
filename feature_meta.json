@@ -1,556 +1,156 @@
 {
-  "target": {
-    "name": "House overall [kW]",
-    "label": "Total household load",
-    "unit": "kW"
+  "Dishwasher [kW]": {
+    "min": 0.0,
+    "p01": 0.0,
+    "median": 2e-05,
+    "p99": 1.34373,
+    "max": 1.39563
   },
-  "dataset": {
-    "name": "HomeC (Smart Home Energy Consumption)",
-    "rows": 503910,
-    "from": "2016-01-01 05:00:00",
-    "to": "2016-01-07 00:58:29",
-    "note": "The training week covers 1-7 January 2016 only, so the month is fixed to January and the day feature selects one of those seven days."
+  "Furnace 1 [kW]": {
+    "min": 2e-05,
+    "p01": 0.01133,
+    "median": 0.02057,
+    "p99": 0.56243,
+    "max": 1.93408
   },
-  "model": {
-    "name": "Random Forest",
-    "algorithm": "RandomForestRegressor",
-    "features": 30,
-    "estimators": 100,
-    "maxDepth": 15
+  "Furnace 2 [kW]": {
+    "min": 7e-05,
+    "p01": 0.06173,
+    "median": 0.06717,
+    "p99": 0.73323,
+    "max": 0.79493
   },
-  "groups": [
-    {
-      "id": "time",
-      "label": "Time",
-      "description": "Pick the hour and the day inside the training week.",
-      "features": [
-        {
-          "key": "hour",
-          "label": "Hour of day",
-          "unit": "",
-          "min": 0,
-          "max": 23,
-          "absMin": 0.0,
-          "absMax": 23.0,
-          "step": 1,
-          "decimals": 0,
-          "default": 12
-        },
-        {
-          "key": "day",
-          "label": "Day (1\u20137 Jan)",
-          "unit": "",
-          "min": 1,
-          "max": 7,
-          "absMin": 1.0,
-          "absMax": 7.0,
-          "step": 1,
-          "decimals": 0,
-          "default": 4
-        },
-        {
-          "key": "month",
-          "label": "Month",
-          "unit": "",
-          "min": 1,
-          "max": 1,
-          "absMin": 1.0,
-          "absMax": 1.0,
-          "step": 1,
-          "decimals": 0,
-          "default": 1,
-          "hidden": true
-        },
-        {
-          "key": "day_of_week",
-          "label": "Weekday index",
-          "unit": "",
-          "min": 0,
-          "max": 6,
-          "absMin": 0.0,
-          "absMax": 6.0,
-          "step": 1,
-          "decimals": 0,
-          "default": 0,
-          "hidden": true
-        }
-      ]
-    },
-    {
-      "id": "weather",
-      "label": "Weather",
-      "description": "Outdoor conditions recorded alongside the meter.",
-      "features": [
-        {
-          "key": "temperature",
-          "label": "Temperature",
-          "unit": "\u00b0F",
-          "min": 8.0,
-          "max": 87.5,
-          "absMin": -12.64,
-          "absMax": 93.72,
-          "step": 0.5,
-          "decimals": 1,
-          "default": 50.5
-        },
-        {
-          "key": "humidity",
-          "label": "Humidity (0\u20131)",
-          "unit": "",
-          "min": 0.0,
-          "max": 0.96,
-          "absMin": 0.13,
-          "absMax": 0.98,
-          "step": 0.01,
-          "decimals": 2,
-          "default": 0.68
-        },
-        {
-          "key": "visibility",
-          "label": "Visibility",
-          "unit": "km",
-          "min": 2.5,
-          "max": 10.0,
-          "absMin": 0.27,
-          "absMax": 10.0,
-          "step": 0.5,
-          "decimals": 1,
-          "default": 10.0
-        },
-        {
-          "key": "apparentTemperature",
-          "label": "Feels like",
-          "unit": "\u00b0F",
-          "min": -1.5,
-          "max": 89.0,
-          "absMin": -32.08,
-          "absMax": 101.12,
-          "step": 0.5,
-          "decimals": 1,
-          "default": 50.5
-        },
-        {
-          "key": "pressure",
-          "label": "Pressure",
-          "unit": "mb",
-          "min": 995,
-          "max": 1035,
-          "absMin": 986.4,
-          "absMax": 1042.46,
-          "step": 1,
-          "decimals": 0,
-          "default": 1017
-        },
-        {
-          "key": "windSpeed",
-          "label": "Wind speed",
-          "unit": "km/h",
-          "min": 0.5,
-          "max": 18.5,
-          "absMin": 0.0,
-          "absMax": 22.91,
-          "step": 0.5,
-          "decimals": 1,
-          "default": 6.0
-        },
-        {
-          "key": "windBearing",
-          "label": "Wind bearing",
-          "unit": "\u00b0",
-          "min": 5,
-          "max": 355,
-          "absMin": 0.0,
-          "absMax": 359.0,
-          "step": 5,
-          "decimals": 0,
-          "default": 210
-        },
-        {
-          "key": "precipIntensity",
-          "label": "Precipitation",
-          "unit": "mm/h",
-          "min": 0.0,
-          "max": 0.06,
-          "absMin": 0.0,
-          "absMax": 0.191,
-          "step": 0.01,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "dewPoint",
-          "label": "Dew point",
-          "unit": "\u00b0F",
-          "min": -4.0,
-          "max": 71.5,
-          "absMin": -27.24,
-          "absMax": 75.49,
-          "step": 0.5,
-          "decimals": 1,
-          "default": 39.0
-        },
-        {
-          "key": "precipProbability",
-          "label": "Precip. chance (0\u20131)",
-          "unit": "",
-          "min": 0.0,
-          "max": 0.73,
-          "absMin": 0.0,
-          "absMax": 0.84,
-          "step": 0.01,
-          "decimals": 2,
-          "default": 0.0
-        }
-      ]
-    },
-    {
-      "id": "appliance",
-      "label": "Appliance loads",
-      "description": "Instantaneous draw of each monitored circuit (kW).",
-      "features": [
-        {
-          "key": "gen [kW]",
-          "label": "Generator",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.45,
-          "absMin": 0.0,
-          "absMax": 0.613883,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Dishwasher [kW]",
-          "label": "Dishwasher",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 1.35,
-          "absMin": 0.0,
-          "absMax": 1.401767,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Furnace 1 [kW]",
-          "label": "Furnace 1",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.55,
-          "absMin": 1.7e-05,
-          "absMax": 1.934083,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Furnace 2 [kW]",
-          "label": "Furnace 2",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.75,
-          "absMin": 6.7e-05,
-          "absMax": 0.794933,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.05
-        },
-        {
-          "key": "Home office [kW]",
-          "label": "Home office",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.55,
-          "absMin": 8.3e-05,
-          "absMax": 0.97175,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.05
-        },
-        {
-          "key": "Fridge [kW]",
-          "label": "Fridge",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.23,
-          "absMin": 6.7e-05,
-          "absMax": 0.851267,
-          "step": 0.01,
-          "decimals": 2,
-          "default": 0.01
-        },
-        {
-          "key": "Wine cellar [kW]",
-          "label": "Wine cellar",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.16,
-          "absMin": 1.7e-05,
-          "absMax": 1.273933,
-          "step": 0.01,
-          "decimals": 2,
-          "default": 0.01
-        },
-        {
-          "key": "Garage door [kW]",
-          "label": "Garage door",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.05,
-          "absMin": 1.7e-05,
-          "absMax": 1.088983,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Kitchen 12 [kW]",
-          "label": "Kitchen 12",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.13,
-          "absMin": 0.0,
-          "absMax": 1.166583,
-          "step": 0.01,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Kitchen 14 [kW]",
-          "label": "Kitchen 14",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.2,
-          "absMin": 0.0,
-          "absMax": 2.262583,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Kitchen 38 [kW]",
-          "label": "Kitchen 38",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.05,
-          "absMin": 0.0,
-          "absMax": 0.000183,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Barn [kW]",
-          "label": "Barn",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.4,
-          "absMin": 0.0,
-          "absMax": 7.0279,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.05
-        },
-        {
-          "key": "Well [kW]",
-          "label": "Well pump",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.7,
-          "absMin": 0.0,
-          "absMax": 1.633017,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Microwave [kW]",
-          "label": "Microwave",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.05,
-          "absMin": 0.0,
-          "absMax": 1.9298,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Living room [kW]",
-          "label": "Living room",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.35,
-          "absMin": 0.0,
-          "absMax": 0.465217,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        },
-        {
-          "key": "Solar [kW]",
-          "label": "Solar panels",
-          "unit": "kW",
-          "min": 0.0,
-          "max": 0.45,
-          "absMin": 0.0,
-          "absMax": 0.613883,
-          "step": 0.05,
-          "decimals": 2,
-          "default": 0.0
-        }
-      ]
-    }
-  ],
-  "presets": [
-    {
-      "id": "weekday_morning",
-      "label": "Weekday morning",
-      "hint": "Getting ready for work",
-      "values": {
-        "gen [kW]": 0.05,
-        "Dishwasher [kW]": 0.05,
-        "Furnace 1 [kW]": 0.1,
-        "Furnace 2 [kW]": 0.1,
-        "Home office [kW]": 0.1,
-        "Fridge [kW]": 0.07,
-        "Wine cellar [kW]": 0.04,
-        "Garage door [kW]": 0.0,
-        "Kitchen 12 [kW]": 0.0,
-        "Kitchen 14 [kW]": 0.0,
-        "Kitchen 38 [kW]": 0.0,
-        "Barn [kW]": 0.05,
-        "Well [kW]": 0.0,
-        "Microwave [kW]": 0.0,
-        "Living room [kW]": 0.05,
-        "Solar [kW]": 0.05,
-        "temperature": 52.0,
-        "humidity": 0.7,
-        "visibility": 9.0,
-        "apparentTemperature": 50.0,
-        "pressure": 1016,
-        "windSpeed": 6.5,
-        "windBearing": 205,
-        "precipIntensity": 0.0,
-        "dewPoint": 41.5,
-        "precipProbability": 0.05,
-        "hour": 7,
-        "day": 4,
-        "month": 1,
-        "day_of_week": 0
-      }
-    },
-    {
-      "id": "weekend_midday",
-      "label": "Weekend midday",
-      "hint": "Home all day, laundry + cooking",
-      "values": {
-        "gen [kW]": 0.1,
-        "Dishwasher [kW]": 0.05,
-        "Furnace 1 [kW]": 0.1,
-        "Furnace 2 [kW]": 0.1,
-        "Home office [kW]": 0.05,
-        "Fridge [kW]": 0.06,
-        "Wine cellar [kW]": 0.03,
-        "Garage door [kW]": 0.0,
-        "Kitchen 12 [kW]": 0.0,
-        "Kitchen 14 [kW]": 0.0,
-        "Kitchen 38 [kW]": 0.0,
-        "Barn [kW]": 0.05,
-        "Well [kW]": 0.0,
-        "Microwave [kW]": 0.0,
-        "Living room [kW]": 0.05,
-        "Solar [kW]": 0.1,
-        "temperature": 54.0,
-        "humidity": 0.62,
-        "visibility": 9.0,
-        "apparentTemperature": 51.5,
-        "pressure": 1016,
-        "windSpeed": 6.5,
-        "windBearing": 185,
-        "precipIntensity": 0.0,
-        "dewPoint": 39.5,
-        "precipProbability": 0.05,
-        "hour": 13,
-        "day": 2,
-        "month": 1,
-        "day_of_week": 5
-      }
-    },
-    {
-      "id": "evening_peak",
-      "label": "Evening peak",
-      "hint": "Dinner, heating and appliances",
-      "values": {
-        "gen [kW]": 0.05,
-        "Dishwasher [kW]": 0.05,
-        "Furnace 1 [kW]": 0.1,
-        "Furnace 2 [kW]": 0.15,
-        "Home office [kW]": 0.1,
-        "Fridge [kW]": 0.06,
-        "Wine cellar [kW]": 0.04,
-        "Garage door [kW]": 0.0,
-        "Kitchen 12 [kW]": 0.0,
-        "Kitchen 14 [kW]": 0.0,
-        "Kitchen 38 [kW]": 0.0,
-        "Barn [kW]": 0.05,
-        "Well [kW]": 0.0,
-        "Microwave [kW]": 0.0,
-        "Living room [kW]": 0.05,
-        "Solar [kW]": 0.05,
-        "temperature": 48.0,
-        "humidity": 0.66,
-        "visibility": 9.5,
-        "apparentTemperature": 45.5,
-        "pressure": 1016,
-        "windSpeed": 7.0,
-        "windBearing": 215,
-        "precipIntensity": 0.0,
-        "dewPoint": 36.0,
-        "precipProbability": 0.05,
-        "hour": 19,
-        "day": 5,
-        "month": 1,
-        "day_of_week": 1
-      }
-    },
-    {
-      "id": "night",
-      "label": "Overnight",
-      "hint": "Baseline load while everyone sleeps",
-      "values": {
-        "gen [kW]": 0.1,
-        "Dishwasher [kW]": 0.05,
-        "Furnace 1 [kW]": 0.1,
-        "Furnace 2 [kW]": 0.15,
-        "Home office [kW]": 0.1,
-        "Fridge [kW]": 0.07,
-        "Wine cellar [kW]": 0.04,
-        "Garage door [kW]": 0.0,
-        "Kitchen 12 [kW]": 0.0,
-        "Kitchen 14 [kW]": 0.0,
-        "Kitchen 38 [kW]": 0.0,
-        "Barn [kW]": 0.05,
-        "Well [kW]": 0.0,
-        "Microwave [kW]": 0.0,
-        "Living room [kW]": 0.05,
-        "Solar [kW]": 0.1,
-        "temperature": 53.0,
-        "humidity": 0.66,
-        "visibility": 9.5,
-        "apparentTemperature": 50.5,
-        "pressure": 1016,
-        "windSpeed": 6.5,
-        "windBearing": 195,
-        "precipIntensity": 0.0,
-        "dewPoint": 40.5,
-        "precipProbability": 0.06,
-        "hour": 2,
-        "day": 6,
-        "month": 1,
-        "day_of_week": 2
-      }
-    }
-  ]
+  "Home office [kW]": {
+    "min": 8e-05,
+    "p01": 0.02732,
+    "median": 0.04207,
+    "p99": 0.52335,
+    "max": 0.97175
+  },
+  "Fridge [kW]": {
+    "min": 7e-05,
+    "p01": 0.00432,
+    "median": 0.00547,
+    "p99": 0.24796,
+    "max": 0.85127
+  },
+  "Wine cellar [kW]": {
+    "min": 2e-05,
+    "p01": 0.00487,
+    "median": 0.00813,
+    "p99": 0.16612,
+    "max": 1.27393
+  },
+  "Garage door [kW]": {
+    "min": 2e-05,
+    "p01": 0.01133,
+    "median": 0.0129,
+    "p99": 0.0405,
+    "max": 1.08898
+  },
+  "Kitchen 12 [kW]": {
+    "min": 0.0,
+    "p01": 0.00015,
+    "median": 0.00067,
+    "p99": 0.08271,
+    "max": 1.16658
+  },
+  "Kitchen 14 [kW]": {
+    "min": 0.0,
+    "p01": 0.0,
+    "median": 5e-05,
+    "p99": 0.18811,
+    "max": 2.24243
+  },
+  "Barn [kW]": {
+    "min": 0.0,
+    "p01": 0.02705,
+    "median": 0.0312,
+    "p99": 0.42135,
+    "max": 7.0279
+  },
+  "Well [kW]": {
+    "min": 0.0,
+    "p01": 0.00075,
+    "median": 0.001,
+    "p99": 0.67419,
+    "max": 1.63302
+  },
+  "Microwave [kW]": {
+    "min": 0.0,
+    "p01": 0.003,
+    "median": 0.004,
+    "p99": 0.00522,
+    "max": 1.9298
+  },
+  "Living room [kW]": {
+    "min": 0.0,
+    "p01": 0.00097,
+    "median": 0.0016,
+    "p99": 0.34002,
+    "max": 0.46522
+  },
+  "temperature": {
+    "min": -12.64,
+    "p01": 8.14,
+    "median": 55.67,
+    "p99": 87.7,
+    "max": 93.72
+  },
+  "humidity": {
+    "min": 0.13,
+    "p01": 0.21,
+    "median": 0.67,
+    "p99": 0.95,
+    "max": 0.98
+  },
+  "pressure": {
+    "min": 986.40002,
+    "p01": 996.06,
+    "median": 1016.35999,
+    "p99": 1032.72998,
+    "max": 1036.62
+  },
+  "windSpeed": {
+    "min": 0.0,
+    "p01": 0.59,
+    "median": 5.91,
+    "p99": 18.7,
+    "max": 22.91
+  },
+  "cloudCover": {
+    "min": 0.0,
+    "p01": 0.0,
+    "median": 0.11,
+    "p99": 1.0,
+    "max": 1.0
+  },
+  "dewPoint": {
+    "min": -27.24,
+    "p01": -3.87,
+    "median": 45.28,
+    "p99": 72.26,
+    "max": 75.49
+  },
+  "use_lag_1": {
+    "min": 0.0,
+    "p01": 0.02105,
+    "median": 0.55535,
+    "p99": 6.7093,
+    "max": 14.71457
+  },
+  "use_lag_5": {
+    "min": 0.0,
+    "p01": 0.02105,
+    "median": 0.55535,
+    "p99": 6.7093,
+    "max": 14.71457
+  },
+  "use_roll_mean_15": {
+    "min": 0.0008,
+    "p01": 0.04743,
+    "median": 0.61796,
+    "p99": 5.53929,
+    "max": 11.44522
+  }
 }

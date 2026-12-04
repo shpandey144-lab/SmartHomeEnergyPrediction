@@ -13,6 +13,7 @@ import { useMetrics } from './hooks/useMetrics'
 import { usePredictionHistory } from './hooks/usePredictionHistory'
 import { useTheme } from './hooks/useTheme'
 import { predictEnergy } from './lib/api'
+import { MODEL_INFO } from './lib/features'
 
 // Recharts is only needed for the comparison section — keep it out of the
 // initial bundle so the dashboard paints faster.
@@ -62,6 +63,7 @@ export default function App() {
       const entry = {
         ...payload,
         predicted_kw: predictedKw,
+        model: MODEL_INFO.name,
         created_at: new Date().toISOString(),
       }
 
@@ -110,7 +112,7 @@ export default function App() {
               action={
                 <Badge variant="teal" className="w-fit px-3 py-1.5">
                   <Sparkles className="size-3.5" aria-hidden="true" />
-                  Random Forest · 30 features
+                  Random Forest · {MODEL_INFO.features} model inputs
                 </Badge>
               }
             />

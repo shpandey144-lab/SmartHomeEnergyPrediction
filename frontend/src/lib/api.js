@@ -22,7 +22,7 @@ async function request(path, options = {}) {
       body,
       signal:
         typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-          ? AbortSignal.timeout(20000)
+          ? AbortSignal.timeout(90000)
           : undefined,
     })
   } catch (error) {
