@@ -312,7 +312,8 @@ export function PredictionForm({ onSubmit, loading, error }) {
               </ToggleButton>
             }
           >
-            {showRecentLoads && LAG_FEATURES.map(renderFeature)}
+            {showRecentLoads &&
+              LAG_FEATURES.map((feature) => renderFeature(feature.key))}
             {!showRecentLoads && (
               <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:col-span-2">
                 Uses the preset's 1-minute, 5-minute and prior 15-minute average readings.
