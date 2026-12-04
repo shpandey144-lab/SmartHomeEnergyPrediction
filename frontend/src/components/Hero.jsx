@@ -75,7 +75,7 @@ export function Hero({ bestModel, bestR2, status }) {
         <div className="animate-fade-up">
           <Badge variant="emerald" className="mb-5">
             <Sparkles className="size-3" aria-hidden="true" />
-            Machine Learning · Polynomial Regression
+            Machine Learning · Random Forest
           </Badge>
 
           <h1 className="text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-slate-900 sm:text-5xl dark:text-white">
@@ -85,9 +85,9 @@ export function Hero({ bestModel, bestR2, status }) {
           </h1>
 
           <p className="mt-4 max-w-xl text-pretty text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
-            Estimate hourly consumption from appliance, weather and household
-            signals — then compare the four trained models behind the
-            prediction.
+            Estimate the total household load from 16 monitored circuits,
+            weather readings and time signals — then compare the four trained
+            models behind the prediction.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -112,7 +112,7 @@ export function Hero({ bestModel, bestR2, status }) {
           </div>
 
           <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            {['7 input features', '4 trained models', 'Instant inference'].map(
+            {['30 input features', '4 trained models', 'Instant inference'].map(
               (item) => (
                 <li key={item} className="inline-flex items-center gap-1.5">
                   <CheckCircle2

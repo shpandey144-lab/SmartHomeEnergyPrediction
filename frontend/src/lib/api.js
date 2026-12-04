@@ -69,7 +69,7 @@ export async function predictEnergy(payload) {
     body: JSON.stringify(payload),
   })
 
-  const value = Number(data?.predicted_kwh)
+  const value = Number(data?.predicted_kw ?? data?.predicted_kwh)
   if (!Number.isFinite(value)) {
     throw new Error('The prediction endpoint returned an invalid result.')
   }

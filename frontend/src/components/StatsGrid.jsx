@@ -64,7 +64,7 @@ export function StatsGrid({ bestModel, bestR2, bestMae, predictionCount, loading
         icon={Gauge}
         label="Lowest MAE"
         value={formatFixed(bestMae)}
-        hint="Mean absolute error (kWh)"
+        hint="Mean absolute error (kW)"
         tone="sky"
         loading={loading}
       />

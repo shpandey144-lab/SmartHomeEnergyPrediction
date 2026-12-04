@@ -4,149 +4,182 @@ import {
   CalendarDays,
   ChevronDown,
   Clock,
-  Flower2,
-  Leaf,
-  Minus,
-  Plus,
+  CloudSun,
   RotateCcw,
-  Snowflake,
   Sparkles,
-  Sun,
-  Thermometer,
-  Users,
   Zap,
 } from 'lucide-react'
 
 import {
-  APPLIANCES,
-  DAYS,
-  DEFAULT_FORM,
-  MONTHS,
-  SEASON_BY_MONTH,
-  SEASONS,
-} from '../lib/constants'
+  ALL_FEATURES,
+  APPLIANCE_PRIMARY,
+  APPLIANCE_SECONDARY,
+  DAY_OPTIONS,
+  DEFAULT_INPUTS,
+  FEATURE_BY_KEY,
+  PRESETS,
+  WEATHER_PRIMARY,
+  WEATHER_SECONDARY,
+  dayOfWeekForDay,
+  formatFeatureWithUnit,
+} from '../lib/features'
 import { formatHour } from '../lib/format'
 import { Badge, Card, Spinner } from './ui'
-
-const SEASON_ICONS = {
-  Spring: Flower2,
-  Summer: Sun,
-  Fall: Leaf,
-  Winter: Snowflake,
-}
 
 const selectClasses =
   'w-full appearance-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 pr-10 text-sm font-medium text-slate-800 shadow-sm transition hover:border-slate-300 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-600'
 
-function Field({ label, htmlFor, icon: Icon, hint, children, className = '' }) {
+function clampValue(feature, value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return feature.default
+  return Math.min(Math.max(number, feature.min), feature.max)
+}
+
+function Section({ title, description, icon: Icon, action, children }) {
   return (
-    <div className={className}>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <label
-          htmlFor={htmlFor}
-          className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300"
-        >
-          {Icon && (
-            <Icon className="size-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-          )}
-          {label}
-        </label>
-        {hint && (
-          <span className="font-mono text-[11px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-            {hint}
+    <section className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-950/30">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-emerald-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-emerald-300 dark:ring-slate-700">
+            <Icon className="size-4" aria-hidden="true" />
           </span>
-        )}
+          <div>
+            <h4 className="text-sm font-bold tracking-tight text-slate-800 dark:text-slate-100">
+              {title}
+            </h4>
+            {description && (
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                {description}
+              </p>
+            )}
+          </div>
+        </div>
+        {action}
       </div>
-      {children}
-    </div>
+      <div className="mt-4 grid gap-x-5 gap-y-4 sm:grid-cols-2">{children}</div>
+    </section>
   )
 }
 
-function Select({ id, value, onChange, children }) {
+function SliderField({ feature, value, onChange, className = '' }) {
+  const id = `feature-${feature.key.replace(/[^a-z0-9]+/gi, '-')}`
+  const progress =
+    feature.max > feature.min
+      ? ((value - feature.min) / (feature.max - feature.min)) * 100
+      : 100
+
   return (
-    <div className="relative">
-      <select
+    <div className={className}>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <label
+          htmlFor={id}
+          className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+        >
+          {feature.label}
+        </label>
+        <span className="font-mono text-[11px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+          {formatFeatureWithUnit(feature, value)}
+        </span>
+      </div>
+      <input
         id={id}
+        type="range"
+        min={feature.min}
+        max={feature.max}
+        step={feature.step}
         value={value}
-        onChange={onChange}
-        className={selectClasses}
-      >
-        {children}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400"
-        aria-hidden="true"
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="range-input"
+        style={{
+          '--range-progress': `${Math.max(0, Math.min(100, progress))}%`,
+        }}
+        aria-valuetext={formatFeatureWithUnit(feature, value)}
       />
     </div>
   )
 }
 
+function ToggleButton({ open, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500 transition hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
+    >
+      {children}
+      <ChevronDown
+        className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
+        aria-hidden="true"
+      />
+    </button>
+  )
+}
+
 export function PredictionForm({ onSubmit, loading, error }) {
-  const [form, setForm] = useState(DEFAULT_FORM)
-  const [validationError, setValidationError] = useState(null)
+  const [form, setForm] = useState(DEFAULT_INPUTS)
+  const [showAllWeather, setShowAllWeather] = useState(false)
+  const [showAllCircuits, setShowAllCircuits] = useState(false)
 
   const update = (key, value) => {
-    setValidationError(null)
     setForm((current) => ({ ...current, [key]: value }))
   }
 
-  const handleMonthChange = (event) => {
-    const month = Number(event.target.value)
-    setValidationError(null)
+  const updateDay = (day) => {
     setForm((current) => ({
       ...current,
-      month,
-      season: SEASON_BY_MONTH[month] ?? current.season,
+      day,
+      day_of_week: dayOfWeekForDay(day),
     }))
   }
 
-  const handleReset = () => {
-    setValidationError(null)
-    setForm(DEFAULT_FORM)
+  const applyPreset = (preset) => {
+    const values = {}
+    for (const feature of ALL_FEATURES) {
+      values[feature.key] = clampValue(
+        feature,
+        preset.values[feature.key] ?? feature.default,
+      )
+    }
+    values.month = 1
+    values.day_of_week = dayOfWeekForDay(values.day)
+    setForm(values)
   }
+
+  const handleReset = () => setForm(DEFAULT_INPUTS)
 
   const handleSubmit = (event) => {
     event.preventDefault()
 
-    const payload = {
-      appliance_type: form.appliance_type,
-      temperature: Number(form.temperature),
-      season: form.season,
-      household_size: Number(form.household_size),
-      hour: Number(form.hour),
-      month: Number(form.month),
-      day_of_week: Number(form.day_of_week),
+    const payload = {}
+    for (const feature of ALL_FEATURES) {
+      payload[feature.key] = Number(form[feature.key])
     }
-
-    if (!Number.isFinite(payload.temperature)) {
-      setValidationError('Temperature must be a valid number.')
-      return
-    }
-    if (payload.temperature < -10 || payload.temperature > 50) {
-      setValidationError('Temperature must be between -10 °C and 50 °C.')
-      return
-    }
-    if (payload.household_size < 1 || payload.household_size > 20) {
-      setValidationError('Household size must be between 1 and 20 people.')
-      return
-    }
+    payload.month = 1
+    payload.day_of_week = dayOfWeekForDay(payload.day)
 
     onSubmit(payload)
   }
 
-  const temperatureProgress = ((form.temperature + 10) / 60) * 100
-  const hourProgress = (form.hour / 23) * 100
-  const message = validationError ?? error
+  const renderFeature = (key) => (
+    <SliderField
+      key={key}
+      feature={FEATURE_BY_KEY[key]}
+      value={form[key]}
+      onChange={(value) => update(key, value)}
+    />
+  )
 
   return (
     <Card className="p-5 sm:p-6 lg:p-7">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-            Input conditions
+            Household conditions
           </h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Describe the household scenario to score.
+            Tune the time, weather and circuit loads, then score the Random
+            Forest model.
           </p>
         </div>
         <button
@@ -159,194 +192,123 @@ export function PredictionForm({ onSubmit, loading, error }) {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-6 grid gap-5 sm:grid-cols-2">
-        <Field
-          label="Appliance type"
-          htmlFor="appliance"
-          icon={Zap}
-          className="sm:col-span-2"
-        >
-          <Select
-            id="appliance"
-            value={form.appliance_type}
-            onChange={(event) => update('appliance_type', event.target.value)}
-          >
-            {APPLIANCES.map((appliance) => (
-              <option key={appliance} value={appliance}>
-                {appliance}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        <Field label="Season" className="sm:col-span-2">
-          <div
-            role="group"
-            aria-label="Season"
-            className="grid grid-cols-4 gap-1.5 rounded-xl bg-slate-100 p-1.5 dark:bg-slate-800/60"
-          >
-            {SEASONS.map((season) => {
-              const Icon = SEASON_ICONS[season]
-              const active = form.season === season
-              return (
-                <button
-                  key={season}
-                  type="button"
-                  onClick={() => update('season', season)}
-                  aria-pressed={active}
-                  className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] font-semibold transition ${
-                    active
-                      ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-500/20 dark:bg-slate-900 dark:text-emerald-300 dark:ring-emerald-400/30'
-                      : 'text-slate-500 hover:bg-white/60 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-900/60 dark:hover:text-slate-200'
-                  }`}
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                  {season}
-                </button>
-              )
-            })}
-          </div>
-        </Field>
-
-        <Field
-          label="Outdoor temperature"
-          htmlFor="temperature"
-          icon={Thermometer}
-          hint={`${form.temperature.toFixed(1)} °C`}
-          className="sm:col-span-2"
-        >
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 dark:border-slate-700 dark:bg-slate-950/40">
-            <input
-              id="temperature"
-              type="range"
-              min="-10"
-              max="50"
-              step="0.5"
-              value={form.temperature}
-              onChange={(event) =>
-                update('temperature', Number(event.target.value))
-              }
-              className="range-input"
-              style={{ '--range-progress': `${temperatureProgress}%` }}
-              aria-valuetext={`${form.temperature.toFixed(1)} degrees Celsius`}
-            />
-            <div className="mt-2 flex justify-between font-mono text-[10px] text-slate-400 dark:text-slate-500">
-              <span>-10 °C</span>
-              <span>20 °C</span>
-              <span>50 °C</span>
-            </div>
-          </div>
-        </Field>
-
-        <Field label="Household size" htmlFor="household" icon={Users}>
-          <div className="flex items-center gap-2">
+      <div className="mt-5">
+        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+          Quick presets
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {PRESETS.map((preset) => (
             <button
+              key={preset.id}
               type="button"
-              onClick={() =>
-                update('household_size', Math.max(1, form.household_size - 1))
-              }
-              disabled={form.household_size <= 1}
-              aria-label="Decrease household size"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
+              onClick={() => applyPreset(preset)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-emerald-300 hover:bg-emerald-50/50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/5"
             >
-              <Minus className="size-4" aria-hidden="true" />
-            </button>
-            <div className="flex h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 font-mono text-sm font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950/40 dark:text-white">
-              <span id="household" aria-live="polite">
-                {form.household_size}
+              <span className="block text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                {preset.label}
               </span>
-              <span className="text-[10px] font-medium text-slate-400">
-                {form.household_size === 1 ? 'person' : 'people'}
+              <span className="mt-0.5 block text-[10px] leading-snug text-slate-400 dark:text-slate-500">
+                {preset.hint}
               </span>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                update('household_size', Math.min(20, form.household_size + 1))
-              }
-              disabled={form.household_size >= 20}
-              aria-label="Increase household size"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300"
-            >
-              <Plus className="size-4" aria-hidden="true" />
             </button>
-          </div>
-        </Field>
+          ))}
+        </div>
+      </div>
 
-        <Field label="Month" htmlFor="month" icon={CalendarDays}>
-          <Select
-            id="month"
-            value={form.month}
-            onChange={handleMonthChange}
-          >
-            {MONTHS.map((month) => (
-              <option key={month.value} value={month.value}>
-                {month.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        <Field
-          label="Hour of day"
-          htmlFor="hour"
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <Section
+          title="Time"
+          description="Trained on 1–7 January 2016, so the month is fixed to January."
           icon={Clock}
-          hint={formatHour(form.hour)}
-          className="sm:col-span-2"
         >
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 dark:border-slate-700 dark:bg-slate-950/40">
-            <input
-              id="hour"
-              type="range"
-              min="0"
-              max="23"
-              step="1"
-              value={form.hour}
-              onChange={(event) => update('hour', Number(event.target.value))}
-              className="range-input"
-              style={{ '--range-progress': `${hourProgress}%` }}
-              aria-valuetext={`${formatHour(form.hour)}`}
-            />
-            <div className="mt-2 flex justify-between font-mono text-[10px] text-slate-400 dark:text-slate-500">
-              <span>00:00</span>
-              <span>12:00</span>
-              <span>23:00</span>
+          <SliderField
+            feature={FEATURE_BY_KEY.hour}
+            value={form.hour}
+            onChange={(value) => update('hour', value)}
+            className="sm:col-span-2"
+          />
+          <div className="sm:col-span-2">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="day"
+                className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300"
+              >
+                <CalendarDays
+                  className="size-3.5 text-slate-400 dark:text-slate-500"
+                  aria-hidden="true"
+                />
+                Day of the week
+              </label>
+              <span className="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                {formatHour(form.hour)}
+              </span>
+            </div>
+            <div className="relative">
+              <select
+                id="day"
+                value={form.day}
+                onChange={(event) => updateDay(Number(event.target.value))}
+                className={selectClasses}
+              >
+                {DAY_OPTIONS.map((option) => (
+                  <option key={option.day} value={option.day}>
+                    {option.label} · day {option.day}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
             </div>
           </div>
-        </Field>
+        </Section>
 
-        <Field
-          label="Day of week"
-          htmlFor="day"
-          icon={CalendarDays}
-          className="sm:col-span-2"
+        <Section
+          title="Weather"
+          description="Outdoor readings from the meter's weather feed."
+          icon={CloudSun}
+          action={
+            <ToggleButton
+              open={showAllWeather}
+              onClick={() => setShowAllWeather((open) => !open)}
+            >
+              {showAllWeather ? 'Less' : 'All 10'}
+            </ToggleButton>
+          }
         >
-          <Select
-            id="day"
-            value={form.day_of_week}
-            onChange={(event) =>
-              update('day_of_week', Number(event.target.value))
-            }
-          >
-            {DAYS.map((day) => (
-              <option key={day.value} value={day.value}>
-                {day.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
+          {WEATHER_PRIMARY.map(renderFeature)}
+          {showAllWeather && WEATHER_SECONDARY.map(renderFeature)}
+        </Section>
 
-        {message && (
+        <Section
+          title="Appliance loads"
+          description="Instantaneous draw of each monitored circuit."
+          icon={Zap}
+          action={
+            <ToggleButton
+              open={showAllCircuits}
+              onClick={() => setShowAllCircuits((open) => !open)}
+            >
+              {showAllCircuits ? 'Top 6' : 'All 16'}
+            </ToggleButton>
+          }
+        >
+          {APPLIANCE_PRIMARY.map(renderFeature)}
+          {showAllCircuits && APPLIANCE_SECONDARY.map(renderFeature)}
+        </Section>
+
+        {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-700 sm:col-span-2 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300"
+            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300"
           >
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{message}</span>
+            <span>{error}</span>
           </div>
         )}
 
-        <div className="sm:col-span-2">
+        <div>
           <button
             type="submit"
             disabled={loading}
@@ -360,14 +322,14 @@ export function PredictionForm({ onSubmit, loading, error }) {
             ) : (
               <>
                 <Sparkles className="size-4" aria-hidden="true" />
-                Predict energy use
+                Predict household load
               </>
             )}
           </button>
 
           <div className="mt-3 flex items-center justify-between gap-2">
             <p className="text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
-              Sends one POST request to the Django model.
+              Sends all 30 features to the Django model.
             </p>
             <Badge variant="slate" className="shrink-0 font-mono">
               POST /predict/

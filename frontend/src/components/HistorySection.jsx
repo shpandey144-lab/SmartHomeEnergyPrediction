@@ -1,6 +1,7 @@
 import { History, Trash2, X, Zap } from 'lucide-react'
 
-import { formatHour, formatKwh, formatRelativeTime } from '../lib/format'
+import { dayLabel } from '../lib/features'
+import { formatHour, formatKw, formatRelativeTime } from '../lib/format'
 import { Badge, Card, SectionHeading } from './ui'
 
 export function HistorySection({ history, onClear, onRemove }) {
@@ -56,22 +57,24 @@ export function HistorySection({ history, onClear, onRemove }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-                      {entry.appliance_type}
+                      {formatHour(entry.hour)} · {dayLabel(entry.day)}
                     </p>
-                    <Badge variant="slate">{entry.season}</Badge>
+                    <Badge variant="slate">
+                      {Number(entry.temperature).toFixed(0)} °F
+                    </Badge>
                   </div>
                   <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                    {formatHour(entry.hour)} · {entry.household_size}{' '}
-                    {entry.household_size === 1 ? 'person' : 'people'} ·{' '}
-                    {Number(entry.temperature).toFixed(1)} °C
+                    Furnace 2 {Number(entry['Furnace 2 [kW]']).toFixed(2)} kW ·
+                    Well {Number(entry['Well [kW]']).toFixed(2)} kW · Humidity{' '}
+                    {(Number(entry.humidity) * 100).toFixed(0)}%
                   </p>
                 </div>
 
                 <div className="text-right">
                   <p className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-white">
-                    {formatKwh(entry.predicted_kwh)}
+                    {formatKw(entry.predicted_kw ?? entry.predicted_kwh)}
                     <span className="ml-1 text-[10px] font-medium text-slate-400">
-                      kWh
+                      kW
                     </span>
                   </p>
                   <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
@@ -82,7 +85,7 @@ export function HistorySection({ history, onClear, onRemove }) {
                 <button
                   type="button"
                   onClick={() => onRemove(entry.id)}
-                  aria-label={`Remove prediction for ${entry.appliance_type}`}
+                  aria-label={`Remove prediction for ${formatHour(entry.hour)}`}
                   className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
                 >
                   <X className="size-4" aria-hidden="true" />

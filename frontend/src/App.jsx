@@ -58,10 +58,10 @@ export default function App() {
     setPredictError(null)
 
     try {
-      const predictedKwh = await predictEnergy(payload)
+      const predictedKw = await predictEnergy(payload)
       const entry = {
         ...payload,
-        predicted_kwh: predictedKwh,
+        predicted_kw: predictedKw,
         created_at: new Date().toISOString(),
       }
 
@@ -104,13 +104,13 @@ export default function App() {
           <section id="predict" className="scroll-mt-24">
             <SectionHeading
               eyebrow="Prediction studio"
-              title="Estimate hourly energy use"
-              description="Choose an appliance and the conditions around it. The trained pipeline returns an estimated consumption in kWh."
+              title="Estimate household load"
+              description="Tune the time, weather and circuit loads. The trained Random Forest returns the total household load in kW."
               icon={Zap}
               action={
                 <Badge variant="teal" className="w-fit px-3 py-1.5">
                   <Sparkles className="size-3.5" aria-hidden="true" />
-                  Polynomial Regression (deg=2)
+                  Random Forest · 30 features
                 </Badge>
               }
             />

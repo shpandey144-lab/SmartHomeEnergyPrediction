@@ -259,7 +259,7 @@ function ErrorChart({ metrics }) {
 
       <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
         <Info className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
-        Both metrics are measured in kWh — lower values mean smaller prediction
+        Both metrics are measured in kW — lower values mean smaller prediction
         errors.
       </p>
     </Card>
@@ -296,7 +296,7 @@ export function MetricsSection({ metrics, status, error, onRetry, bestModel }) {
       <SectionHeading
         eyebrow="Model comparison"
         title="Which model performs best?"
-        description="Four regression models were trained on the same household dataset. Compare their accuracy before trusting a prediction."
+        description="Four regression models were trained on the same 30-feature HomeC dataset. Compare their accuracy before trusting a prediction."
         icon={Trophy}
         action={
           bestModel ? (

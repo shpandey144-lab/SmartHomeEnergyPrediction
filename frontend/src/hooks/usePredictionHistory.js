@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-const STORAGE_KEY = 'ecopredict-history'
+const STORAGE_KEY = 'ecopredict-history-v2'
 const MAX_ENTRIES = 20
 
 function readHistory() {

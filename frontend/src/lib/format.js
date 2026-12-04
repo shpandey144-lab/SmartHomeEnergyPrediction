@@ -6,6 +6,10 @@ export function formatFixed(value, digits = 4) {
 }
 
 export function formatKwh(value) {
+  return formatKw(value)
+}
+
+export function formatKw(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return '—'
   return number.toLocaleString('en-US', {
@@ -24,9 +28,10 @@ export function shortModelName(name) {
 
 /** Even shorter labels so four categories fit on narrow chart axes. */
 const CHART_LABELS = {
-  'Polynomial Regression (deg=2)': 'Poly (2)',
-  'Decision Tree Regression': 'D. Tree',
-  'Random Forest Regression': 'R. Forest',
+  'Linear Regression': 'Linear',
+  'Polynomial Regression': 'Polynomial',
+  'Decision Tree': 'D. Tree',
+  'Random Forest': 'R. Forest',
 }
 
 export function chartModelName(name) {

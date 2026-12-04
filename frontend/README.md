@@ -38,9 +38,10 @@ Vite only exposes variables prefixed with `VITE_`.
 
 ## Features
 
-- **Prediction studio** — appliance, season, outdoor temperature, household
-  size, hour, month and weekday inputs with live validation, loading and error
-  states. Sends `POST /api/predict/` and shows the estimated kWh (plus Wh).
+- **Prediction studio** — smart sliders for time, weather and the 16 monitored
+  circuit loads, with quick presets (weekday morning, weekend midday, evening
+  peak, overnight). Sends all 30 features to `POST /api/predict/` and shows the
+  estimated total household load in kW.
 - **Model comparison** — R² bar chart, MAE/RMSE comparison chart and a sortable
   metrics table built from `GET /api/metrics/`.
 - **Session history** — recent predictions persisted in `localStorage`.
@@ -51,26 +52,39 @@ Vite only exposes variables prefixed with `VITE_`.
 
 ## API contract
 
+`POST /api/predict/` accepts the 30 numeric features produced by the HomeC
+dataset (missing keys fall back to their training defaults):
+
 ```http
 POST /api/predict/
 Content-Type: application/json
 
 {
-  "appliance_type": "Fridge",
-  "temperature": 24.5,
-  "season": "Summer",
-  "household_size": 3,
-  "hour": 14,
-  "month": 6,
-  "day_of_week": 2
+  "hour": 19,
+  "day": 4,
+  "day_of_week": 0,
+  "month": 1,
+  "temperature": 50.5,
+  "humidity": 0.68,
+  "windSpeed": 6,
+  "pressure": 1017,
+  "Furnace 2 [kW]": 0.15,
+  "Well [kW]": 0.0,
+  "Kitchen 14 [kW]": 0.0
 }
 ```
 
 ```json
-{ "predicted_kwh": 0.2994 }
+{
+  "predicted_kw": 0.8421,
+  "predicted_kwh": 0.8421,
+  "target": "House overall [kW]",
+  "model": "Random Forest"
+}
 ```
 
 ```http
+GET /api/features/
 GET /api/metrics/
 ```
 
@@ -78,11 +92,11 @@ GET /api/metrics/
 {
   "metrics": [
     {
-      "Model": "Polynomial Regression (deg=2)",
-      "MAE": 0.476,
-      "MSE": 0.341,
-      "RMSE": 0.5839,
-      "R2 Score": 0.7576
+      "Model": "Random Forest",
+      "MAE": 0.0998,
+      "MSE": 0.0483,
+      "RMSE": 0.2198,
+      "R2 Score": 0.9565
     }
   ]
 }

@@ -8,54 +8,78 @@ from django.views.decorators.csrf import csrf_exempt
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-MODEL_PATH = BASE_DIR / "energy_model.joblib"
+MODEL_PATH = BASE_DIR / "random_forest_model.pkl"
+FEATURE_COLUMNS_PATH = BASE_DIR / "feature_columns.pkl"
+FEATURE_META_PATH = BASE_DIR / "feature_meta.json"
 METRICS_PATH = BASE_DIR / "model_metrics.json"
 
-# Load the ML artifacts once at module startup.
+# Load the ML artifacts once at module startup. The Random Forest was trained
+# on the HomeC dataset and expects 30 raw numeric columns in this exact order.
 model = joblib.load(MODEL_PATH)
+FEATURE_COLUMNS = [str(column) for column in joblib.load(FEATURE_COLUMNS_PATH)]
+
+with open(FEATURE_META_PATH, "r", encoding="utf-8") as meta_file:
+    FEATURE_META = json.load(meta_file)
 with open(METRICS_PATH, "r", encoding="utf-8") as metrics_file:
     metrics_data = json.load(metrics_file)
 
-# Exact column names/order used when the pipeline was trained.
-FEATURE_COLUMNS = [
-    "Appliance Type",
-    "Outdoor Temperature (°C)",
-    "Season",
-    "Household Size",
-    "Hour",
-    "Month",
-    "DayOfWeek",
-]
-
-APPLIANCE_TYPES = {
-    "Air Conditioning",
-    "Computer",
-    "Dishwasher",
-    "Fridge",
-    "Heater",
-    "Lights",
-    "Microwave",
-    "Oven",
-    "TV",
-    "Washing Machine",
+FEATURE_SPECS = {
+    feature["key"]: feature
+    for group in FEATURE_META["groups"]
+    for feature in group["features"]
 }
-SEASONS = {"Fall", "Spring", "Summer", "Winter"}
+FEATURE_DEFAULTS = {
+    key: float(spec["default"]) for key, spec in FEATURE_SPECS.items()
+}
+
+_missing = [column for column in FEATURE_COLUMNS if column not in FEATURE_SPECS]
+if _missing:
+    raise RuntimeError(
+        f"feature_meta.json is missing model columns: {', '.join(_missing)}"
+    )
+
+# Guard against silently feeding the model the wrong column order.
+_model_columns = [str(column) for column in getattr(model, "feature_names_in_", [])]
+if _model_columns and _model_columns != FEATURE_COLUMNS:
+    raise RuntimeError(
+        "feature_columns.pkl does not match the trained model's feature order."
+    )
 
 
-def _require(payload, key, caster, label=None):
-    """Return payload[key] cast with `caster`, raising ValueError when absent/invalid."""
-    if key not in payload or payload[key] is None or payload[key] == "":
-        raise ValueError(f"Missing required field: '{key}'")
+def _as_float(value, key):
+    """Cast a JSON value to float, rejecting booleans and non-numeric strings."""
+    if isinstance(value, bool):
+        raise ValueError(f"Invalid numeric value for '{key}': {value!r}")
     try:
-        return caster(payload[key])
+        return float(value)
     except (TypeError, ValueError):
-        raise ValueError(f"Invalid value for '{key}': {payload[key]!r}")
+        raise ValueError(f"Invalid numeric value for '{key}': {value!r}")
 
 
-def _in_range(value, name, low, high):
-    if not low <= value <= high:
-        raise ValueError(f"'{name}' must be between {low} and {high} (got {value}).")
-    return value
+def _build_feature_row(payload):
+    """Validate the request and return the 30-value row in training order."""
+    row = {}
+    for key in FEATURE_COLUMNS:
+        spec = FEATURE_SPECS[key]
+        raw = payload.get(key)
+
+        if raw is None or raw == "":
+            value = FEATURE_DEFAULTS[key]
+        else:
+            value = _as_float(raw, key)
+
+        low = float(spec["absMin"])
+        high = float(spec["absMax"])
+        # Allow the exact bounds plus half a slider step of rounding slack.
+        slack = max(float(spec.get("step", 1)) * 0.5, 1e-9)
+        if not (low - slack <= value <= high + slack):
+            raise ValueError(
+                f"'{key}' must be between {low:g} and {high:g} (got {value:g})."
+            )
+
+        row[key] = value
+
+    return row
 
 
 def api_root(request):
@@ -64,8 +88,11 @@ def api_root(request):
         {
             "project": "Smart Home Energy Consumption Prediction API",
             "status": "ok",
+            "target": FEATURE_META["target"],
+            "model": FEATURE_META["model"],
             "endpoints": {
                 "predict": {"method": "POST", "path": "/api/predict/"},
+                "features": {"method": "GET", "path": "/api/features/"},
                 "metrics": {"method": "GET", "path": "/api/metrics/"},
                 "admin": {"method": "GET", "path": "/admin/"},
             },
@@ -78,9 +105,17 @@ def healthz(request):
     return JsonResponse({"status": "ok"})
 
 
+def get_features(request):
+    """Expose the feature metadata that drives the frontend form."""
+    if request.method != "GET":
+        return JsonResponse({"error": "Method not allowed. Use GET."}, status=405)
+
+    return JsonResponse(FEATURE_META)
+
+
 @csrf_exempt
 def predict_energy(request):
-    """Predict household energy consumption (kWh) for the given conditions."""
+    """Predict the household's total load (kW) for the given conditions."""
     if request.method != "POST":
         return JsonResponse({"error": "Method not allowed. Use POST."}, status=405)
 
@@ -93,49 +128,22 @@ def predict_energy(request):
         if not isinstance(payload, dict):
             raise ValueError("Request body must be a JSON object.")
 
-        appliance_type = _require(payload, "appliance_type", str).strip()
-        temperature = _require(payload, "temperature", float)
-        season = _require(payload, "season", str).strip()
-        household_size = _require(payload, "household_size", int)
-        hour = _require(payload, "hour", int)
-        month = _require(payload, "month", int)
-        day_of_week = _require(payload, "day_of_week", int)
+        row = _build_feature_row(payload)
+        input_df = pd.DataFrame([row], columns=FEATURE_COLUMNS)
 
-        if appliance_type not in APPLIANCE_TYPES:
-            raise ValueError(
-                f"Unknown appliance_type: {appliance_type!r}. "
-                f"Expected one of: {', '.join(sorted(APPLIANCE_TYPES))}."
-            )
-        if season not in SEASONS:
-            raise ValueError(
-                f"Unknown season: {season!r}. "
-                f"Expected one of: {', '.join(sorted(SEASONS))}."
-            )
+        prediction = float(model.predict(input_df)[0])
+        predicted_kw = round(max(0.0, prediction), 4)
 
-        _in_range(household_size, "household_size", 1, 20)
-        _in_range(hour, "hour", 0, 23)
-        _in_range(month, "month", 1, 12)
-        _in_range(day_of_week, "day_of_week", 0, 6)
-
-        input_df = pd.DataFrame(
-            [
-                {
-                    "Appliance Type": appliance_type,
-                    "Outdoor Temperature (°C)": temperature,
-                    "Season": season,
-                    "Household Size": household_size,
-                    "Hour": hour,
-                    "Month": month,
-                    "DayOfWeek": day_of_week,
-                }
-            ],
-            columns=FEATURE_COLUMNS,
+        return JsonResponse(
+            {
+                "predicted_kw": predicted_kw,
+                # Kept for backwards compatibility with older clients.
+                "predicted_kwh": predicted_kw,
+                "target": FEATURE_META["target"]["name"],
+                "model": FEATURE_META["model"]["name"],
+                "inputs": row,
+            }
         )
-
-        prediction = model.predict(input_df)[0]
-        predicted_kwh = round(max(0.0, float(prediction)), 4)
-
-        return JsonResponse({"predicted_kwh": predicted_kwh})
     except Exception as exc:  # noqa: BLE001 - surface the reason to the client
         return JsonResponse({"error": str(exc)}, status=400)
 

@@ -8,8 +8,8 @@ import {
   Zap,
 } from 'lucide-react'
 
-import { DAYS, MONTHS } from '../lib/constants'
-import { formatHour, formatKwh, formatRelativeTime } from '../lib/format'
+import { dayLabel } from '../lib/features'
+import { formatHour, formatKw, formatRelativeTime } from '../lib/format'
 import { Badge, Card, Skeleton, Spinner } from './ui'
 
 function SummaryItem({ label, value }) {
@@ -35,19 +35,17 @@ export function PredictionResult({ prediction, loading, className = '' }) {
     }
   }, [])
 
+  const predictedKw = prediction?.predicted_kw ?? prediction?.predicted_kwh
+
   const handleCopy = async () => {
     if (!prediction) return
     const payload = {
-      predicted_kwh: prediction.predicted_kwh,
-      input: {
-        appliance_type: prediction.appliance_type,
-        temperature: prediction.temperature,
-        season: prediction.season,
-        household_size: prediction.household_size,
-        hour: prediction.hour,
-        month: prediction.month,
-        day_of_week: prediction.day_of_week,
-      },
+      predicted_kw: predictedKw,
+      input: Object.fromEntries(
+        Object.entries(prediction).filter(
+          ([key]) => !['id', 'created_at', 'predicted_kw', 'predicted_kwh'].includes(key),
+        ),
+      ),
     }
 
     try {
@@ -58,11 +56,6 @@ export function PredictionResult({ prediction, loading, className = '' }) {
       /* clipboard access can be blocked; ignore silently */
     }
   }
-
-  const monthLabel =
-    MONTHS.find((month) => month.value === prediction?.month)?.label ?? '—'
-  const dayLabel =
-    DAYS.find((day) => day.value === prediction?.day_of_week)?.label ?? '—'
 
   return (
     <Card
@@ -111,8 +104,8 @@ export function PredictionResult({ prediction, loading, className = '' }) {
                 No prediction yet
               </p>
               <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                Set the conditions and run the model — your estimated hourly
-                consumption will appear here.
+                Set the conditions and run the model — your estimated household
+                load will appear here.
               </p>
             </div>
           </div>
@@ -121,47 +114,47 @@ export function PredictionResult({ prediction, loading, className = '' }) {
         {!loading && prediction && (
           <div className="animate-fade-in">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
-              Estimated consumption
+              Estimated household load
             </p>
 
             <div className="mt-1 flex items-end gap-2">
               <span className="font-mono text-4xl font-extrabold leading-none tabular-nums text-slate-900 sm:text-5xl dark:text-white">
-                {formatKwh(prediction.predicted_kwh)}
+                {formatKw(predictedKw)}
               </span>
               <span className="pb-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
-                kWh
+                kW
               </span>
             </div>
 
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
               ≈{' '}
               <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
-                {(Number(prediction.predicted_kwh) * 1000).toLocaleString(
-                  'en-US',
-                  { maximumFractionDigits: 0 },
-                )}{' '}
-                Wh
+                {(Number(predictedKw) * 1000).toLocaleString('en-US', {
+                  maximumFractionDigits: 0,
+                })}{' '}
+                W
               </span>{' '}
-              for this hour
+              instantaneous draw
             </p>
 
             <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-slate-100 pt-5 dark:border-slate-800">
-              <SummaryItem label="Appliance" value={prediction.appliance_type} />
-              <SummaryItem label="Season" value={prediction.season} />
+              <SummaryItem label="Time" value={formatHour(prediction.hour)} />
+              <SummaryItem label="Day" value={dayLabel(prediction.day)} />
               <SummaryItem
                 label="Temperature"
-                value={`${Number(prediction.temperature).toFixed(1)} °C`}
+                value={`${Number(prediction.temperature).toFixed(1)} °F`}
               />
               <SummaryItem
-                label="Household"
-                value={`${prediction.household_size} ${
-                  prediction.household_size === 1 ? 'person' : 'people'
-                }`}
+                label="Humidity"
+                value={`${(Number(prediction.humidity) * 100).toFixed(0)}%`}
               />
-              <SummaryItem label="Time" value={formatHour(prediction.hour)} />
               <SummaryItem
-                label="When"
-                value={`${dayLabel}, ${monthLabel}`}
+                label="Furnace 2"
+                value={`${Number(prediction['Furnace 2 [kW]']).toFixed(2)} kW`}
+              />
+              <SummaryItem
+                label="Well pump"
+                value={`${Number(prediction['Well [kW]']).toFixed(2)} kW`}
               />
             </dl>
 
@@ -169,7 +162,7 @@ export function PredictionResult({ prediction, loading, className = '' }) {
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   <Sparkles className="size-3 text-emerald-500" aria-hidden="true" />
-                  Polynomial Regression (deg=2)
+                  Random Forest
                 </p>
                 <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
                   {formatRelativeTime(prediction.created_at)}

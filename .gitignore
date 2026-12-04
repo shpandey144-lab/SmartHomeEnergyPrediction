@@ -60,3 +60,10 @@ desktop.ini
 # Jupyter
 # ---------------------------------------------------------------------------
 .ipynb_checkpoints/
+*.ipynb
+
+# ---------------------------------------------------------------------------
+# Large local datasets (never committed — regenerate metadata with
+# `python scripts/build_feature_meta.py`)
+# ---------------------------------------------------------------------------
+HomeC.csv
